@@ -1,0 +1,169 @@
+ 
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>明仁橋牌複習系統 - 解析增強版</title>
+    <style>
+        :root { --primary: #2c3e50; --secondary: #3498db; --success: #27ae60; --danger: #e74c3c; --info: #f39c12; }
+        body { font-family: '微軟正黑體', sans-serif; background: #f0f3f5; margin: 0; padding: 20px; display: flex; justify-content: center; }
+        .quiz-container { background: white; padding: 30px; border-radius: 20px; box-shadow: 0 15px 35px rgba(0,0,0,0.15); width: 100%; max-width: 650px; }
+        h1 { color: var(--primary); text-align: center; font-size: 24px; margin-bottom: 5px; }
+        .subtitle { text-align: center; color: #7f8c8d; font-size: 14px; margin-bottom: 20px; }
+        .question { font-size: 20px; margin: 25px 0; line-height: 1.6; color: #2c3e50; font-weight: bold; }
+        .options { display: grid; gap: 12px; }
+        button.opt { padding: 15px; border: 2px solid #ecf0f1; border-radius: 12px; background: white; cursor: pointer; transition: 0.3s; font-size: 17px; text-align: left; }
+        button.opt:hover { border-color: var(--secondary); background: #f7f9fa; }
+        button.correct { background: var(--success) !important; color: white; border-color: var(--success); }
+        button.wrong { background: var(--danger) !important; color: white; border-color: var(--danger); }
+        .explanation-box { display: none; margin-top: 20px; padding: 15px; background: #fff9e6; border-left: 5px solid var(--info); border-radius: 8px; color: #856404; font-size: 16px; line-height: 1.5; }
+        .btn-next { display: none; width: 100%; margin-top: 25px; padding: 18px; background: var(--primary); color: white; border: none; border-radius: 12px; font-weight: bold; cursor: pointer; font-size: 18px; }
+        .progress-text { font-size: 14px; color: #95a5a6; text-align: center; margin-bottom: 5px; }
+        .score-display { font-size: 48px; font-weight: bold; color: var(--secondary); margin: 20px 0; }
+    </style>
+</head>
+<body>
+
+<div class="quiz-container">
+    <h1>明仁橋牌入學複習系統</h1>
+    <div class="subtitle">涵蓋 110、113、114 學年度筆試考點</div>
+    
+    <div id="quiz-box">
+        <div class="progress-text" id="progress">準備開始...</div>
+        <div class="question" id="q-text"></div>
+        <div class="options" id="options"></div>
+        <div class="explanation-box" id="ex-box">
+            <strong>💡 規則解析：</strong><span id="ex-text"></span>
+        </div>
+        <button class="btn-next" id="next-btn" onclick="nextQuestion()">下一題 →</button>
+    </div>
+
+    <div id="result" style="display:none; text-align:center;">
+        <h2>測驗完成！</h2>
+        <div class="score-display" id="final-score">0</div>
+        <p>這是一次很好的練習！繼續加油。</p>
+        <button onclick="location.reload()" style="padding:15px 40px; background:var(--secondary); color:white; border:none; border-radius:12px; cursor:pointer; font-size:18px;">重新挑戰</button>
+    </div>
+</div>
+
+<script>
+// --- 核心設定與數據 ---
+const hcpValues = { 'A': 4, 'K': 3, 'Q': 2, 'J': 1 };
+
+// --- 靜態題庫（固定觀念解析） ---
+const staticBank = [
+    { q: "橋牌中 A、K、Q、J 四張大牌的點數(HCP)總和是多少？", a: ["10 點", "12 點", "15 點", "40 點"], c: 0, ex: "大牌計點規則：A=4點, K=3點, Q=2點, J=1點。相加為 10 點。" },
+    { q: "主打「三無王 (3NT)」成局合約，最少要贏得幾個人頭（磴）？", a: ["9 磴", "10 磴", "8 磴", "11 磴"], c: 0, ex: "成局的基本公式是：6 (基礎磴) + 合約階數。3NT 則為 6 + 3 = 9 磴。" },
+    { q: "術語「Void」代表什麼意思？", a: ["缺門", "墊牌", "王吃", "長門"], c: 0, ex: "Void 指的是手中某一個花色完全沒有牌。" },
+    { q: "在一般情況下，偷中（飛牌）對手手中某一張特定大牌（如 K）的機率是多少？", a: ["50%", "25%", "75%", "100%"], c: 0, ex: "因為牌在左手邊或右手邊的機率是一半一半，所以飛牌機率是 50%。" },
+    { q: "防守 4 階高花（4S/4H）合約，防守方需要拿到幾磴才能擊垮對手？", a: ["4 磴", "3 磴", "5 磴", "2 磴"], c: 0, ex: "莊家要拿 10 磴才算成功，總共 13 磴，所以防家拿 4 磴就能讓對手失敗。" },
+    { q: "當你持有「Q J 9 8」連貫花色時，作為首攻應出哪一張？", a: ["Q", "J", "9", "8"], c: 0, ex: "當持有大牌序列（Sequence）時，首攻原則是「頂張首引」，即出序列中最高的一張。" },
+    { q: "「扣住打法 (Hold-up)」的主要戰術目的是什麼？", a: ["阻斷防家的橋引通訊", "疏通莊家的橋引", "為了增加超額贏磴", "避免被對方王吃"], c: 0, ex: "扣住大牌不吃，是為了讓某一位防家手中的領引花色用完，使他無法跟同伴保持聯繫。" },
+    { q: "術語「Discard」在橋牌中是指什麼行為？", a: ["墊牌", "王吃", "扣住", "缺門"], c: 0, ex: "Discard 是指手中沒有該花色，但也不想（或不能）出王牌時，打出另一種不具輸贏能力的小牌。" },
+    { q: "莊家手持 AQ109，夢家 654。想取得這門牌「全部 4 磴」的機率是多少？", a: ["25%", "50%", "75%", "100%"], c: 0, ex: "需要連續兩次飛牌成功（K 和 J 都要在正確位置），機率為 50% × 50% = 25%。" },
+    { q: "術語「Ruff」在橋牌中是指什麼？", a: ["王吃", "墊牌", "飛牌", "扣住"], c: 0, ex: "Ruff 是指在沒有領引花色時，打出「王牌」來贏得該磴的動作。" }
+];
+
+// --- 動態題庫生成器 ---
+function generateDynamicQuestions() {
+    let qList = [];
+    const cards = ['A', 'K', 'Q', 'J'];
+    
+    // 生成點數變換題
+    for(let i=0; i<15; i++) {
+        let c1 = cards[Math.floor(Math.random()*4)];
+        let c2 = cards[Math.floor(Math.random()*4)];
+        if(c1 === c2) continue;
+        let sum = hcpValues[c1] + hcpValues[c2];
+        qList.push({
+            q: `計算實戰：若你手中持有一張「${c1}」和一張「${c2}」，這兩張牌的大牌點數(HCP)共計多少？`,
+            a: [`${sum} 點`, `${sum+1} 點`, `${sum-1} 點`, `${sum+2} 點`],
+            c: 0,
+            ex: `依照 A=4, K=3, Q=2, J=1 規則，${c1}(${hcpValues[c1]}點) + ${c2}(${hcpValues[c2]}點) = ${sum}點。`
+        });
+    }
+
+    // 生成階數變換題
+    const types = ['無王(NT)', '黑桃(S)', '紅心(H)', '方塊(D)', '梅花(C)'];
+    [1, 2, 4, 5, 6].forEach(l => {
+        let t = types[Math.floor(Math.random()*types.length)];
+        qList.push({
+            q: `規則類題：主打「${l} 階 ${t}」合約，莊家總共需要贏得幾磴牌才算完成？`,
+            a: [`${6+l} 磴`, `${l} 磴`, `${7+l} 磴`, `6 磴`],
+            c: 0,
+            ex: `公式是 6 + 合約階數。這份合約是 ${l} 階，所以是 6 + ${l} = ${6+l} 磴。`
+        });
+    });
+
+    return qList;
+}
+
+// --- 遊戲邏輯 ---
+let fullBank = [...staticBank, ...generateDynamicQuestions()];
+let questions = fullBank.sort(() => Math.random() - 0.5).slice(0, 30); // 每次隨機 30 題
+let currentIdx = 0;
+let score = 0;
+
+function showQuestion() {
+    const q = questions[currentIdx];
+    document.getElementById('progress').innerText = `進度：${currentIdx + 1} / ${questions.length}`;
+    document.getElementById('q-text').innerText = q.q;
+    document.getElementById('ex-box').style.display = 'none';
+    
+    const optBox = document.getElementById('options');
+    optBox.innerHTML = '';
+    
+    let orders = [0, 1, 2, 3].sort(() => Math.random() - 0.5);
+    orders.forEach(i => {
+        const btn = document.createElement('button');
+        btn.className = 'opt';
+        btn.innerText = q.a[i];
+        btn.onclick = () => checkAns(btn, i === q.c);
+        optBox.appendChild(btn);
+    });
+}
+
+function checkAns(selectedBtn, isCorrect) {
+    const q = questions[currentIdx];
+    const buttons = document.querySelectorAll('.opt');
+    buttons.forEach(b => b.disabled = true);
+
+    if(isCorrect) {
+        selectedBtn.classList.add('correct');
+        score++;
+    } else {
+        selectedBtn.classList.add('wrong');
+        // 找到正確按鈕並標示
+        buttons.forEach(b => {
+            if(b.innerText === q.a[q.c]) b.classList.add('correct');
+        });
+    }
+
+    // 顯示解析
+    document.getElementById('ex-text').innerText = q.ex;
+    document.getElementById('ex-box').style.display = 'block';
+    document.getElementById('next-btn').style.display = 'block';
+}
+
+function nextQuestion() {
+    currentIdx++;
+    if(currentIdx < questions.length) {
+        document.getElementById('next-btn').style.display = 'none';
+        showQuestion();
+    } else {
+        showResults();
+    }
+}
+
+function showResults() {
+    document.getElementById('quiz-box').style.display = 'none';
+    const finalScore = Math.round((score / questions.length) * 100);
+    document.getElementById('result').style.display = 'block';
+    document.getElementById('final-score').innerText = `${finalScore} 分`;
+}
+
+showQuestion();
+</script>
+</body>
+</html>
